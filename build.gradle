@@ -1,0 +1,50 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.gerrit.plugins'
+version = 'v1.0.0'
+
+java {
+    // Gradle will auto-download JDK 21 via Foojay if not already present
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+    // Gerrit releases are published here (not always on Maven Central)
+    maven { url 'https://gerrit-maven.storage.googleapis.com' }
+}
+
+ext {
+    gerritVersion = project.findProperty('gerritVersion') ?: '3.12.3'
+}
+
+dependencies {
+    // Gerrit plugin API — provided by Gerrit at runtime, not bundled.
+    // EmailSender, Address, EmailHeader and all extension points live here.
+    compileOnly "com.google.gerrit:gerrit-plugin-api:${gerritVersion}"
+
+    // SLF4J 2.x — matches Gerrit 3.10+ runtime; provided, not bundled
+    compileOnly 'org.slf4j:slf4j-api:2.0.9'
+}
+
+jar {
+    // Mirrors exactly what the official Gerrit Bazel rule (tools/bzl/plugin.bzl)
+    // injects into every plugin JAR:
+    //   Gerrit-ApiType    → always "plugin"
+    //   Gerrit-ApiVersion → the Gerrit API version compiled against
+    manifest {
+        attributes(
+            'Gerrit-PluginName'     : 'gerrit-audit',
+            'Gerrit-Module'         : 'com.gerrit.audit.MetaConfigAuditModule',
+            'Gerrit-ApiType'        : 'plugin',
+            'Gerrit-ApiVersion'     : gerritVersion,
+            'Implementation-Title'  : 'Gerrit Audit Plugin',
+            'Implementation-URL'    : 'https://github.com/rufics/gerrit-audit',
+            'Implementation-Version': project.version,
+        )
+    }
+}

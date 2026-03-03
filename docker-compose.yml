@@ -1,0 +1,77 @@
+version: "3.8"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# gerrit-audit — local test environment
+#
+# Services
+#   mailhog  – catches every outbound email; web UI at http://localhost:8025
+#   gerrit   – Gerrit 3.12.3 with the gerrit-audit plugin installed
+#
+# Quick start
+#   1. ./gradlew build            ← builds the fat plugin JAR
+#   2. docker compose up --build  ← first run initialises the Gerrit site
+#   3. Open http://localhost:8080  (auth: DEVELOPMENT_BECOME_ANY_ACCOUNT)
+#   4. Push directly to refs/meta/config of any project (see README)
+#   5. Check http://localhost:8025  for the alert email
+#
+# To reset Gerrit data completely:
+#   docker compose down -v
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── MailHog: catches all outbound SMTP traffic ─────────────────────────────
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: gerrit-audit-mailhog
+    ports:
+      - "8025:8025"       # Web UI  →  http://localhost:8025
+    # SMTP port 1025 is intentionally NOT published to the host;
+    # only the gerrit container (on the same bridge network) needs it.
+
+  # ── Gerrit ────────────────────────────────────────────────────────────────
+  gerrit:
+    build:
+      context: docker     # docker/Dockerfile
+    container_name: gerrit-audit-gerrit
+    ports:
+      - "8080:8080"       # HTTP UI  →  http://localhost:8080
+      - "29418:29418"     # SSH  (git push over SSH)
+    volumes:
+      # Mount only the sub-directories that must persist.
+      # /var/gerrit/bin/ is intentionally NOT mounted so the image's gerrit.war
+      # is always used — mounting the whole /var/gerrit would let a stale WAR
+      # from a previous Gerrit version silently override the image binary.
+      - gerrit-git:/var/gerrit/git     # git repos + NoteDb (must persist)
+      - gerrit-etc:/var/gerrit/etc     # gerrit.config, secure.config
+
+      # Built plugin JARs from the host build output.
+      # entrypoint.sh picks up gerrit-audit-*.jar on every start.
+      - ./build/libs:/tmp/plugins:ro
+    environment:
+      # Gerrit canonical URL (must match the published HTTP port)
+      CANONICAL_WEB_URL: "http://localhost:8080"
+
+      # Email address that will receive refs/meta/config push alerts
+      ADMIN_EMAIL: "admin@test.local"
+
+      # SMTP → MailHog service (no auth, no TLS)
+      SMTP_SERVER: "mailhog"
+      SMTP_PORT:   "1025"
+      # JVM heap/GC options are set via container.javaOptions in gerrit.config
+      # (written by the official Gerrit init) — no JAVA_OPTIONS needed here.
+    depends_on:
+      - mailhog
+    healthcheck:
+      # bash's built-in /dev/tcp needs no external tool (curl/wget not guaranteed)
+      test:         ["CMD-SHELL", "echo > /dev/tcp/localhost/8080"]
+      interval:     20s
+      timeout:      5s
+      retries:      15
+      start_period: 90s    # Gerrit init can be slow on first boot
+
+volumes:
+  gerrit-git:
+    name: gerrit-audit-git    # git repositories + NoteDb
+  gerrit-etc:
+    name: gerrit-audit-etc    # gerrit.config, secure.config

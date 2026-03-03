@@ -1,0 +1,25 @@
+# ── Gradle ────────────────────────────────────────────────────────────────────
+.gradle/
+build/
+gradle/
+gradlew
+gradlew.bat
+
+# ── Java ──────────────────────────────────────────────────────────────────────
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+hs_err_pid*
+
+# ── Visual Studio Code ────────────────────────────────────────────────────────
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
