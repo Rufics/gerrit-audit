@@ -3,7 +3,8 @@ plugins {
 }
 
 group = 'com.gerrit.plugins'
-version = 'v1.0.0'
+// Override with -PpluginVersion=<tag> from CI; falls back to local default
+version = project.findProperty('pluginVersion') ?: 'v1.0.0'
 
 java {
     // Gradle will auto-download JDK 21 via Foojay if not already present
